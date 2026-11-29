@@ -18,7 +18,7 @@ public static class Utils
 	/// <param name="dogOctave">An octave of Difference of Gaussian Images (DoG)</param>
 	/// <param name="coordinate">Location of the potential keypoint stored as (row, col, layer)</param>
 	/// <returns>The gradient as [dx, dy, ds]</returns>
-	public static double[] ApproximateGradient(List<float[,]> dogOctave, Coordinate coordinate)
+	public static double[] ApproximateGradient(List<float[,]> dogOctave, ImageCoordinate coordinate)
 	{
 		var row = coordinate.Row;
 		var col = coordinate.Column;
@@ -31,7 +31,7 @@ public static class Utils
 		return [dx, dy, ds];
 	}
 
-	public static double[,] ApproximateHessian(List<float[,]> dogOctave, Coordinate coordinate)
+	public static double[,] ApproximateHessian(List<float[,]> dogOctave, ImageCoordinate coordinate)
 	{
 		var row = coordinate.Row;
 		var col = coordinate.Column;
@@ -97,7 +97,7 @@ public static class Utils
 		return [-xDet / hessianDet, -yDet / hessianDet, -sDet / hessianDet];
 	}
 
-	public static bool IsWithinBounds(List<float[,]> dogOctave, Coordinate coordinate)
+	public static bool IsWithinBounds(List<float[,]> dogOctave, ImageCoordinate coordinate)
 	{
 		var row = coordinate.Row;
 		var col = coordinate.Column;
@@ -113,15 +113,15 @@ public static class Utils
 	}
 
 	/// <summary>
-	///		Downsamples an image by two, copying every other pixel of the original.
+	///     Downsamples an image by two, copying every other pixel of the original.
 	/// </summary>
 	/// <param name="source">Image to downsample</param>
 	/// <returns>Downsampled image</returns>
-	public static Image<L8> DownsampleByTwo(Image<L8> source)
+	public static Image<L16> DownsampleByTwo(Image<L16> source)
 	{
 		var width = source.Width / 2;
 		var height = source.Height / 2;
-		var downsampled = new Image<L8>(width, height);
+		var downsampled = new Image<L16>(width, height);
 
 		downsampled.ProcessPixelRows(source, (dstAccessor, srcAccessor) =>
 		{
@@ -135,5 +135,16 @@ public static class Utils
 		});
 
 		return downsampled;
+	}
+
+	public static void NormalizeDescriptor(double[] descriptor)
+	{
+		var sumSq = descriptor.Sum(t => t * t);
+
+		if (sumSq <= 1e-12) return;
+
+		var invNorm = 1.0 / Math.Sqrt(sumSq);
+		for (var i = 0; i < descriptor.Length; i++)
+			descriptor[i] *= invNorm;
 	}
 }

@@ -15,13 +15,13 @@ public static class Sift
 	/// </summary>
 	/// <param name="image"></param>
 	/// <returns>A list of descriptors and their coordinates</returns>
-	public static List<Feature> CreateFeatures(Image<L8> image)
+	public static List<Feature> CreateFeatures(Image<L16> image)
 	{
 		// Produce base image by doubling the size of the input image
 		// this creates keypoints which would've otherwise been lost
 		// starting with the original image then immediately applying a blur.
 		// Initial assumed blur of 0.5 doubles to 1 after upscale
-		var sigmaDiff = (float)Math.Sqrt(Math.Pow(DefaultSigma, 2) - 1); 
+		var sigmaDiff = (float)Math.Sqrt(Math.Pow(DefaultSigma, 2) - 1);
 
 		image = image.Clone();
 		image.Mutate(ctx => ctx
@@ -58,16 +58,16 @@ public static class Sift
 
 	/// <summary>
 	///     From an initial image, create a scale space over one octave (doubling of 𝛔).
-	///     Each image after is blurred by a factor of K=2<sup>1/S</sup>
+	///     Each image is blurred by a factor of K=2<sup>1/S</sup>
 	/// </summary>
 	/// <param name="initialImage">The base image, or bottom of the octave. Will be referenced in the returned list</param>
 	/// <param name="s">Number of intervals in the octave, defaults to 3</param>
 	/// <param name="sigma">Strength of initial blur applied, defaults to 1.6</param>
 	/// <returns><paramref name="s" />+3 blurred images in the scale space of the image. </returns>
-	public static List<Image<L8>> CreateScaleSpace(Image<L8> initialImage, int s = DefaultIntervalSize,
+	public static List<Image<L16>> CreateScaleSpace(Image<L16> initialImage, int s = DefaultIntervalSize,
 		double sigma = DefaultSigma)
 	{
-		List<Image<L8>> scaleSpace = [initialImage];
+		List<Image<L16>> scaleSpace = [initialImage];
 		var k = Math.Pow(2, 1.0 / s);
 
 		for (var i = 1; i < s + 3; i++)
@@ -83,7 +83,7 @@ public static class Sift
 		return scaleSpace;
 	}
 
-	public static List<float[,]> CreateDoGOctave(List<Image<L8>> scaleSpace)
+	public static List<float[,]> CreateDoGOctave(List<Image<L16>> scaleSpace)
 	{
 		var diffOfGaussians = new List<float[,]>();
 		for (var i = 1; i < scaleSpace.Count; i++)
@@ -116,9 +116,9 @@ public static class Sift
 	/// </summary>
 	/// <param name="dogOctave">An octave of Difference of Gaussian Images (DoG)</param>
 	/// <returns>Locations of potential keypoints</returns>
-	public static List<Coordinate> DetectLocalExtrema(List<float[,]> dogOctave)
+	public static List<ImageCoordinate> DetectLocalExtrema(List<float[,]> dogOctave)
 	{
-		var result = new List<Coordinate>();
+		var result = new List<ImageCoordinate>();
 
 		for (var layer = 1; layer < dogOctave.Count - 1; layer++)
 		{
@@ -127,7 +127,7 @@ public static class Sift
 			for (var row = 1; row < currentImage.GetLength(0) - 1; row++)
 			for (var col = 1; col < currentImage.GetLength(1) - 1; col++)
 				if (IsExtrema(dogOctave, row, col, layer))
-					result.Add(new Coordinate(layer, row, col));
+					result.Add(new ImageCoordinate(layer, row, col));
 		}
 
 		return result;
@@ -159,24 +159,28 @@ public static class Sift
 	}
 
 	/// <summary>
-	///     Localizes and calculates the orientation of a keypoint
+	///     Localizes then calculates the orientation of a keypoint
 	/// </summary>
 	/// <param name="extremaCoordinates">Location of potential keypoints</param>
 	/// <param name="dogOctave">An octave of Difference of Gaussian Images (DoG)</param>
 	/// <param name="gaussians"></param>
 	/// <returns>List of stable oriented keypoints</returns>
 	public static List<Keypoint> LocalizeAndOrientKeypoints(
-		List<Coordinate> extremaCoordinates,
+		List<ImageCoordinate> extremaCoordinates,
 		List<float[,]> dogOctave,
-		List<Image<L8>> gaussians
+		List<Image<L16>> gaussians
 	)
 	{
 		List<Keypoint> keypoints = [];
 
 		foreach (var localizedCoordinate in extremaCoordinates
-			         .Select(coordinate => LocalizeExtremum(dogOctave, coordinate)).OfType<Coordinate>().ToList())
-			// Since layer is indexed by the k power and coordinate works with indexes, 𝛔 matches for both   
-			keypoints.AddRange(AssignOrientation(localizedCoordinate, gaussians[localizedCoordinate.Layer]));
+			         .Select(coordinate => LocalizeExtremum(dogOctave, coordinate)).OfType<LocalizedImageCoordinate>()
+			         .ToList())
+		{
+			var k = (int)Math.Round(localizedCoordinate.Layer);
+			keypoints.AddRange(AssignOrientation(localizedCoordinate, gaussians[k]));
+		}
+
 
 		return keypoints;
 	}
@@ -190,7 +194,8 @@ public static class Sift
 	/// <param name="coordinate">Location of the potential keypoint</param>
 	/// <param name="r"></param>
 	/// <returns>The localized keypoint, null if the keypoint isn't stable</returns>
-	private static Coordinate? LocalizeExtremum(List<float[,]> dogOctave, Coordinate coordinate, int r = 10)
+	private static LocalizedImageCoordinate? LocalizeExtremum(List<float[,]> dogOctave, ImageCoordinate coordinate,
+		int r = 10)
 	{
 		var coordinateWithOffset = coordinate;
 		double[] gradient = null!;
@@ -215,7 +220,7 @@ public static class Sift
 				break;
 			}
 
-			coordinateWithOffset = new Coordinate(
+			coordinateWithOffset = new ImageCoordinate(
 				coordinateWithOffset.Layer + (int)Math.Round(offset[2]),
 				coordinateWithOffset.Row + (int)Math.Round(offset[1]),
 				coordinateWithOffset.Column + (int)Math.Round(offset[0])
@@ -243,7 +248,13 @@ public static class Sift
 
 		var traceH = hessian[0, 0] + hessian[1, 1];
 
-		return Math.Pow(traceH, 2) / detH > Math.Pow(r + 1, 2) / r ? null : coordinateWithOffset;
+		if (Math.Pow(traceH, 2) / detH > Math.Pow(r + 1, 2) / r) return null;
+
+		return new LocalizedImageCoordinate(
+			coordinateWithOffset.Column + offset[0],
+			coordinateWithOffset.Row + offset[1],
+			coordinateWithOffset.Layer + offset[2]
+		);
 	}
 
 	/// <summary>
@@ -255,8 +266,8 @@ public static class Sift
 	/// <param name="sigma"></param>
 	/// <returns>Keypoints with orientation</returns>
 	public static List<Keypoint> AssignOrientation(
-		Coordinate coordinate,
-		Image<L8> gaussianImage,
+		LocalizedImageCoordinate coordinate,
+		Image<L16> gaussianImage,
 		int s = DefaultIntervalSize,
 		double sigma = DefaultSigma
 	)
@@ -272,13 +283,13 @@ public static class Sift
 
 		for (var dr = -radius; dr <= radius; dr++)
 		{
-			var row = coordinate.Row + dr;
+			var row = (int)Math.Round(coordinate.Row) + dr;
 
 			if (row < 1 || row >= gaussianImage.Height - 1) continue;
 
 			for (var dc = -radius; dc <= radius; dc++)
 			{
-				var col = coordinate.Column + dc;
+				var col = (int)Math.Round(coordinate.Column) + dc;
 
 				if (col < 1 || col >= gaussianImage.Width - 1) continue;
 
@@ -299,6 +310,7 @@ public static class Sift
 			}
 		}
 
+		// TODO: Review this
 		// Smooth orientation histogram (6 passes of circular 3-tap box filter per Lowe 2004)
 		var smoothed = new double[bins];
 		for (var pass = 0; pass < 6; pass++)
@@ -320,6 +332,7 @@ public static class Sift
 			return keypoints;
 		}
 
+		// TODO: Review this
 		for (var i = 0; i < bins; i++)
 		{
 			var l = i == 0 ? bins - 1 : i - 1;
@@ -349,7 +362,7 @@ public static class Sift
 
 	public static List<Feature> CreateDescriptors(
 		List<Keypoint> keypoints,
-		List<Image<L8>> gaussians,
+		List<Image<L16>> gaussians,
 		int octave,
 		int s = DefaultIntervalSize,
 		double sigma = DefaultSigma
@@ -357,13 +370,13 @@ public static class Sift
 	{
 		var descriptors = new List<Feature>(keypoints.Count);
 		descriptors.AddRange(keypoints.Select(keypoint =>
-			CreateDescriptor(keypoint, gaussians[keypoint.Layer], octave, s, sigma)));
+			CreateDescriptor(keypoint, gaussians[(int)Math.Round(keypoint.Layer)], octave, s, sigma)));
 		return descriptors;
 	}
 
 	private static Feature CreateDescriptor(
 		Keypoint keypoint,
-		Image<L8> gaussianImage,
+		Image<L16> gaussianImage,
 		int octave,
 		int s = DefaultIntervalSize,
 		double sigma = DefaultSigma
@@ -376,7 +389,7 @@ public static class Sift
 		// 𝛔 = one half the width of the descriptor window (in subregion units)
 		const double gaussianStrength = 0.5 * descriptorWidth;
 
-		var scale = Math.Pow(2, (double)keypoint.Layer / s) * sigma;
+		var scale = Math.Pow(2, keypoint.Layer / s) * sigma;
 		var histWidth = 3.0 * scale;
 		var radius = (int)Math.Round(histWidth * Math.Sqrt(2) * (descriptorWidth + 1) / 2.0 + 0.5);
 
@@ -386,12 +399,12 @@ public static class Sift
 
 		for (var dr = -radius; dr <= radius; dr++)
 		{
-			var row = keypoint.Row + dr;
+			var row = (int)Math.Round(keypoint.Row) + dr;
 			if (row < 1 || row >= gaussianImage.Height - 1) continue;
 
 			for (var dc = -radius; dc <= radius; dc++)
 			{
-				var col = keypoint.Column + dc;
+				var col = (int)Math.Round(keypoint.Column) + dc;
 				if (col < 1 || col >= gaussianImage.Width - 1) continue;
 
 				// Rotate (dc, dr) into keypoint-aligned frame (Keypoint.Orientation is Cartesian CCW)
@@ -413,6 +426,7 @@ public static class Sift
 				relOrientation = (relOrientation % 360.0 + 360.0) % 360.0;
 				var oBin = relOrientation * bins / 360.0;
 
+				// TODO: Review this
 				var r0 = (int)Math.Floor(rBin);
 				var c0 = (int)Math.Floor(cBin);
 				var o0 = (int)Math.Floor(oBin);
@@ -445,6 +459,7 @@ public static class Sift
 			}
 		}
 
+		// TODO: Review this
 		var descriptor = new double[descriptorWidth * descriptorWidth * bins];
 		var idx = 0;
 		for (var r = 0; r < descriptorWidth; r++)
@@ -452,11 +467,11 @@ public static class Sift
 		for (var o = 0; o < bins; o++)
 			descriptor[idx++] = histogram[r, c, o];
 
-		NormalizeDescriptor(descriptor);
+		Utils.NormalizeDescriptor(descriptor);
 		for (var i = 0; i < descriptor.Length; i++)
 			if (descriptor[i] > maxBinRatio)
 				descriptor[i] = maxBinRatio;
-		NormalizeDescriptor(descriptor);
+		Utils.NormalizeDescriptor(descriptor);
 
 		var globalFactor = Math.Pow(2, octave - 1);
 		return new Feature(
@@ -465,16 +480,5 @@ public static class Sift
 			scale * globalFactor,
 			descriptor
 		);
-	}
-
-	private static void NormalizeDescriptor(double[] descriptor)
-	{
-		var sumSq = descriptor.Sum(t => t * t);
-
-		if (sumSq <= 1e-12) return;
-
-		var invNorm = 1.0 / Math.Sqrt(sumSq);
-		for (var i = 0; i < descriptor.Length; i++)
-			descriptor[i] *= invNorm;
 	}
 }

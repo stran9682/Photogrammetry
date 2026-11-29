@@ -13,7 +13,7 @@ public class ExtremaDetectionTests
 		var extrema = Sift.DetectLocalExtrema(dogOctave);
 
 		var item = Assert.Single(extrema);
-		Assert.Equal(new Coordinate(2, 5, 5), item); // [row, col, layer]
+		Assert.Equal(new ImageCoordinate(2, 5, 5), item); // [row, col, layer]
 	}
 
 	[Fact]
@@ -25,7 +25,7 @@ public class ExtremaDetectionTests
 		var extrema = Sift.DetectLocalExtrema(dogOctave);
 
 		var item = Assert.Single(extrema);
-		Assert.Equal(new Coordinate(2, 5, 5), item); // [row, col, layer]
+		Assert.Equal(new ImageCoordinate(2, 5, 5), item); // [row, col, layer]
 	}
 
 	[Fact]

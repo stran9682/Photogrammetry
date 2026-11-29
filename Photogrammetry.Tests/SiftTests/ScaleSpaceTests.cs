@@ -1,6 +1,5 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using Xunit;
 
 namespace Photogrammetry.Tests;
 
@@ -12,8 +11,8 @@ public class ScaleSpaceTests
 	[InlineData(4, 7)]
 	public void CreateScaleSpace_ReturnsExpectedNumberOfOctaveLayers(int s, int expectedCount)
 	{
-		using var image = new Image<L8>(32, 32);
-		var scaleSpace = Sift.CreateScaleSpace(image, s: s);
+		using var image = new Image<L16>(32, 32);
+		var scaleSpace = Sift.CreateScaleSpace(image, s);
 
 		Assert.Equal(expectedCount, scaleSpace.Count);
 	}
@@ -21,7 +20,7 @@ public class ScaleSpaceTests
 	[Fact]
 	public void CreateScaleSpace_FirstImageIsOriginalInstance()
 	{
-		using var image = new Image<L8>(32, 32);
+		using var image = new Image<L16>(32, 32);
 		var scaleSpace = Sift.CreateScaleSpace(image);
 
 		Assert.Same(image, scaleSpace[0]);
@@ -32,7 +31,7 @@ public class ScaleSpaceTests
 	{
 		const int width = 48;
 		const int height = 36;
-		using var image = new Image<L8>(width, height);
+		using var image = new Image<L16>(width, height);
 		var scaleSpace = Sift.CreateScaleSpace(image);
 
 		foreach (var layer in scaleSpace)
@@ -48,13 +47,13 @@ public class ScaleSpaceTests
 		// An impulse in the center should spread outwards with each successive Gaussian blur,
 		// causing the peak center intensity to monotonically decrease across layers.
 		const int size = 33;
-		using var image = new Image<L8>(size, size);
+		using var image = new Image<L16>(size, size);
 		var center = size / 2;
-		image[center, center] = new L8(255);
+		image[center, center] = new L16(255);
 
-		var scaleSpace = Sift.CreateScaleSpace(image, s: 3);
+		var scaleSpace = Sift.CreateScaleSpace(image, 3);
 
-		byte prevPeak = 255;
+		var prevPeak = 255;
 		for (var i = 1; i < scaleSpace.Count; i++)
 		{
 			var currentPeak = scaleSpace[i][center, center].PackedValue;
@@ -67,8 +66,8 @@ public class ScaleSpaceTests
 	[Fact]
 	public void CreateDoGOctave_ReturnsFiveDifferenceLayersForDefaultScaleSpace()
 	{
-		using var image = new Image<L8>(40, 30);
-		var scaleSpace = Sift.CreateScaleSpace(image, s: 3);
+		using var image = new Image<L16>(40, 30);
+		var scaleSpace = Sift.CreateScaleSpace(image, 3);
 
 		var dogOctave = Sift.CreateDoGOctave(scaleSpace);
 
@@ -84,17 +83,17 @@ public class ScaleSpaceTests
 	public void CreateDoGOctave_IdenticalImages_ProducesAllZeroDifferences()
 	{
 		// When scale space consists of identical images, DoG differences must all be zero
-		var scaleSpace = new List<Image<L8>>();
+		var scaleSpace = new List<Image<L16>>();
 		for (var i = 0; i < 6; i++)
 		{
-			var img = new Image<L8>(10, 10);
+			var img = new Image<L16>(10, 10);
 			img.ProcessPixelRows(accessor =>
 			{
 				for (var r = 0; r < accessor.Height; r++)
 				{
 					var row = accessor.GetRowSpan(r);
 					for (var c = 0; c < row.Length; c++)
-						row[c] = new L8(128);
+						row[c] = new L16(128);
 				}
 			});
 			scaleSpace.Add(img);
@@ -104,28 +103,26 @@ public class ScaleSpaceTests
 
 		Assert.Equal(5, dogOctave.Count);
 		foreach (var dog in dogOctave)
-		{
 			for (var r = 0; r < 10; r++)
 			for (var c = 0; c < 10; c++)
 				Assert.Equal(0f, dog[r, c]);
-		}
 	}
 
 	[Fact]
 	public void CreateDoGOctave_ComputesAccuratePixelDifferences()
 	{
-		var scaleSpace = new List<Image<L8>>();
+		var scaleSpace = new List<Image<L16>>();
 		for (var i = 0; i < 6; i++)
 		{
-			var img = new Image<L8>(8, 8);
-			byte val = (byte)(50 + i * 20); // 50, 70, 90, 110, 130, 150
+			var img = new Image<L16>(8, 8);
+			var val = (byte)(50 + i * 20); // 50, 70, 90, 110, 130, 150
 			img.ProcessPixelRows(accessor =>
 			{
 				for (var r = 0; r < accessor.Height; r++)
 				{
 					var row = accessor.GetRowSpan(r);
 					for (var c = 0; c < row.Length; c++)
-						row[c] = new L8(val);
+						row[c] = new L16(val);
 				}
 			});
 			scaleSpace.Add(img);
@@ -136,10 +133,8 @@ public class ScaleSpaceTests
 		// Difference between consecutive images should be +20 for each layer
 		Assert.Equal(5, dogOctave.Count);
 		foreach (var dog in dogOctave)
-		{
 			for (var r = 0; r < 8; r++)
 			for (var c = 0; c < 8; c++)
 				Assert.Equal(20f, dog[r, c]);
-		}
 	}
 }

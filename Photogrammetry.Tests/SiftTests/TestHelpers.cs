@@ -6,7 +6,7 @@ namespace Photogrammetry.Tests;
 public static class TestHelpers
 {
 	/// <summary>
-	/// Creates a list of 2D float arrays representing a Difference of Gaussians (DoG) octave.
+	///     Creates a list of 2D float arrays representing a Difference of Gaussians (DoG) octave.
 	/// </summary>
 	public static List<float[,]> CreateDogOctave(int layers = 5, int rows = 10, int cols = 10, float fillValue = 0f)
 	{
@@ -15,40 +15,37 @@ public static class TestHelpers
 		{
 			var layer = new float[rows, cols];
 			if (fillValue != 0f)
-			{
 				for (var r = 0; r < rows; r++)
 				for (var c = 0; c < cols; c++)
 					layer[r, c] = fillValue;
-			}
 			octave.Add(layer);
 		}
+
 		return octave;
 	}
 
 	/// <summary>
-	/// Creates a list of gaussian images matching the scale space dimensions.
+	///     Creates a list of gaussian images matching the scale space dimensions.
 	/// </summary>
-	public static List<Image<L8>> CreateGaussians(int count = 6, int rows = 10, int cols = 10, byte fillValue = 128)
+	public static List<Image<L16>> CreateGaussians(int count = 6, int rows = 10, int cols = 10, byte fillValue = 128)
 	{
-		var list = new List<Image<L8>>(count);
+		var list = new List<Image<L16>>(count);
 		for (var i = 0; i < count; i++)
 		{
-			var img = new Image<L8>(cols, rows);
+			var img = new Image<L16>(cols, rows);
 			if (fillValue != 0)
-			{
 				img.ProcessPixelRows(accessor =>
 				{
 					for (var y = 0; y < accessor.Height; y++)
 					{
 						var row = accessor.GetRowSpan(y);
 						for (var x = 0; x < row.Length; x++)
-							row[x] = new L8(fillValue);
+							row[x] = new L16(fillValue);
 					}
 				});
-			}
 			list.Add(img);
 		}
+
 		return list;
 	}
 }
-

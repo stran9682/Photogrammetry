@@ -12,7 +12,7 @@ public class KeypointLocalizationTests
 
 		// A very weak peak: center is 1.0f (contrast ~ 1/255 = 0.0039, well below 0.03 threshold)
 		dogOctave[2][5, 5] = 1.0f;
-		var extrema = new List<Coordinate> { new(2, 5, 5) };
+		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
 		var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
@@ -38,7 +38,7 @@ public class KeypointLocalizationTests
 			dogOctave[l][r, c] = Math.Max(0f, val);
 		}
 
-		var extrema = new List<Coordinate> { new(2, 5, 5) };
+		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
 		var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
@@ -63,7 +63,7 @@ public class KeypointLocalizationTests
 		for (var c = 0; c < 10; c++)
 			dogOctave[l][r, c] = 10f * r + 10f * c;
 
-		var extrema = new List<Coordinate> { new(2, 5, 5) };
+		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
 		var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
@@ -89,7 +89,7 @@ public class KeypointLocalizationTests
 			dogOctave[l][r, c] = 50f + 10f * (dc * dc) - 10f * (dr * dr) - 5f * (dl * dl);
 		}
 
-		var extrema = new List<Coordinate> { new(2, 5, 5) };
+		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
 		var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
@@ -116,7 +116,7 @@ public class KeypointLocalizationTests
 		}
 
 		// Initial coordinate at valid interior point [2, 5, 2]
-		var extrema = new List<Coordinate> { new(2, 5, 5) };
+		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
 		var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
@@ -144,7 +144,7 @@ public class KeypointLocalizationTests
 		}
 
 		var initialCoordinate = new[] { 5, 5, 2 };
-		var extrema = new List<Coordinate> { new(2, 5, 5) };
+		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
 		var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
@@ -179,7 +179,7 @@ public class KeypointLocalizationTests
 				dogOctave[l][r, c] = (float)(80.0 - 5.0 * (dr * dr + dc * dc + dl * dl));
 			}
 
-			var extrema = new List<Coordinate> { new(2, 6, 6) };
+			var extrema = new List<ImageCoordinate> { new(2, 6, 6) };
 			var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
 			Assert.NotEmpty(keypoints);
@@ -212,7 +212,7 @@ public class KeypointLocalizationTests
 				dogOctave[l][r, c] = 50f - 10f * dl * dl;
 			}
 
-			var extrema = new List<Coordinate> { new(2, 7, 7) };
+			var extrema = new List<ImageCoordinate> { new(2, 7, 7) };
 			var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
 
 			Assert.Empty(keypoints);

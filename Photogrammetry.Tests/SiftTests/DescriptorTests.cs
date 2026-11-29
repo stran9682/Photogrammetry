@@ -6,10 +6,10 @@ namespace Photogrammetry.Tests.SiftTests;
 
 public class DescriptorTests
 {
-	private static Image<L8> CreateGaussianBlobPatch(int size, double scale, double offsetX, double offsetY,
+	private static Image<L16> CreateGaussianBlobPatch(int size, double scale, double offsetX, double offsetY,
 		double contrast = 1.0)
 	{
-		var image = new Image<L8>(size, size);
+		var image = new Image<L16>(size, size);
 		var cx = size / 2.0;
 		var cy = size / 2.0;
 
@@ -28,7 +28,7 @@ public class DescriptorTests
 					var val = 128.0 + contrast * (
 						80.0 * Math.Exp(-(dx1 * dx1 + dy1 * dy1) / (2.0 * scale * scale)) -
 						40.0 * Math.Exp(-(dx2 * dx2 + dy2 * dy2) / (2.0 * scale * scale)));
-					row[c] = new L8((byte)Math.Clamp(Math.Round(val), 0.0, 255.0));
+					row[c] = new L16((byte)Math.Clamp(Math.Round(val), 0.0, 255.0));
 				}
 			}
 		});
@@ -36,9 +36,9 @@ public class DescriptorTests
 		return image;
 	}
 
-	private static Image<L8> Rotate90CounterClockwise(Image<L8> source)
+	private static Image<L16> Rotate90CounterClockwise(Image<L16> source)
 	{
-		var rotated = new Image<L8>(source.Height, source.Width);
+		var rotated = new Image<L16>(source.Height, source.Width);
 		for (var r = 0; r < source.Height; r++)
 		for (var c = 0; c < source.Width; c++)
 			rotated[r, source.Width - 1 - c] = source[c, r];
@@ -64,7 +64,7 @@ public class DescriptorTests
 	public void CreateDescriptors_Returns128DimensionalUnitVectorWithClampedElements()
 	{
 		using var img = CreateGaussianBlobPatch(65, 4.0, 4.0, 2.0);
-		var gaussians = new List<Image<L8>> { img, img, img };
+		var gaussians = new List<Image<L16>> { img, img, img };
 		var keypoints = new List<Keypoint> { new(32, 32, 1, 25.0) };
 
 		var descriptors = Sift.CreateDescriptors(keypoints, gaussians, 0);
@@ -103,8 +103,8 @@ public class DescriptorTests
 		using var img = CreateGaussianBlobPatch(65, 4.0, 5.0, 2.0);
 		using var rotatedImg = Rotate90CounterClockwise(img);
 
-		var kpOriginal = Sift.AssignOrientation(new Coordinate(1, 32, 32), img)[0];
-		var kpRotated = Sift.AssignOrientation(new Coordinate(1, 32, 32), rotatedImg)[0];
+		var kpOriginal = Sift.AssignOrientation(new LocalizedImageCoordinate(1, 32, 32), img)[0];
+		var kpRotated = Sift.AssignOrientation(new LocalizedImageCoordinate(1, 32, 32), rotatedImg)[0];
 
 		var descOriginal = Sift.CreateDescriptors([kpOriginal], [img, img], 0)[0];
 		var descRotated = Sift.CreateDescriptors([kpRotated], [rotatedImg, rotatedImg], 0)[0];
@@ -120,8 +120,8 @@ public class DescriptorTests
 		using var img1 = CreateGaussianBlobPatch(65, 4.0, 5.0, 2.0);
 		using var img2 = CreateGaussianBlobPatch(65, 4.0, 5.0, 2.0, 0.5);
 
-		var kp1 = Sift.AssignOrientation(new Coordinate(1, 32, 32), img1)[0];
-		var kp2 = Sift.AssignOrientation(new Coordinate(1, 32, 32), img2)[0];
+		var kp1 = Sift.AssignOrientation(new LocalizedImageCoordinate(1, 32, 32), img1)[0];
+		var kp2 = Sift.AssignOrientation(new LocalizedImageCoordinate(1, 32, 32), img2)[0];
 
 		var desc1 = Sift.CreateDescriptors([kp1], [img1, img1], 0)[0];
 		var desc2 = Sift.CreateDescriptors([kp2], [img2, img2], 0)[0];

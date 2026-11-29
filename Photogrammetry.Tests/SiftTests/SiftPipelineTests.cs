@@ -9,7 +9,7 @@ public class SiftPipelineTests
 	[Fact]
 	public void EndToEndPipeline_BlankImage_ProducesNoKeypoints()
 	{
-		using var image = new Image<L8>(64, 64); // all black image
+		using var image = new Image<L16>(64, 64); // all black image
 
 		var scaleSpace = Sift.CreateScaleSpace(image);
 		var dogOctave = Sift.CreateDoGOctave(scaleSpace);
@@ -25,7 +25,7 @@ public class SiftPipelineTests
 	public void EndToEndPipeline_SyntheticFeatureWithPreprocessing_DetectsAndLocalizesKeypoints()
 	{
 		// Create a 64x64 image with multiple high-contrast geometric features
-		using var image = new Image<L8>(64, 64);
+		using var image = new Image<L16>(64, 64);
 		image.ProcessPixelRows(accessor =>
 		{
 			for (var r = 0; r < accessor.Height; r++)
@@ -34,9 +34,9 @@ public class SiftPipelineTests
 				for (var c = 0; c < row.Length; c++)
 					// Checkerboard / high-contrast spots
 					if ((r / 8 + c / 8) % 2 == 0)
-						row[c] = new L8(255);
+						row[c] = new L16(255);
 					else
-						row[c] = new L8(0);
+						row[c] = new L16(0);
 			}
 		});
 
@@ -68,7 +68,7 @@ public class SiftPipelineTests
 	{
 		if (!File.Exists("input.jpeg")) return;
 
-		using var image = Image.Load<L8>("input.jpeg");
+		using var image = Image.Load<L16>("input.jpeg");
 		var sigmaDiff = (float)Math.Sqrt(Math.Pow(1.6, 2) - 1);
 
 		image.Mutate(ctx => ctx
@@ -101,14 +101,14 @@ public class SiftPipelineTests
 	{
 		const int width = 64;
 		const int height = 48;
-		using var image = new Image<L8>(width, height);
+		using var image = new Image<L16>(width, height);
 		image.ProcessPixelRows(accessor =>
 		{
 			for (var r = 0; r < accessor.Height; r++)
 			{
 				var row = accessor.GetRowSpan(r);
 				for (var c = 0; c < row.Length; c++)
-					row[c] = new L8((byte)((r / 8 + c / 8) % 2 == 0 ? 255 : 0));
+					row[c] = new L16((byte)((r / 8 + c / 8) % 2 == 0 ? 255 : 0));
 			}
 		});
 
@@ -136,7 +136,7 @@ public class SiftPipelineTests
 	[InlineData(3, 3)]
 	public void CreateFeatures_SmallOrOddSizedImages_DoesNotThrow(int width, int height)
 	{
-		using var image = new Image<L8>(width, height);
+		using var image = new Image<L16>(width, height);
 		var features = Sift.CreateFeatures(image);
 
 		Assert.Empty(features);

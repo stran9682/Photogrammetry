@@ -12,14 +12,14 @@ public class KeypointOrientationTests
 		return diff > 180.0 ? 360.0 - diff : diff;
 	}
 
-	private static Image<L8> CreateRampImage(int width, int height, double angleDegrees, double centerCol,
+	private static Image<L16> CreateRampImage(int width, int height, double angleDegrees, double centerCol,
 		double centerRow)
 	{
 		var angleRad = angleDegrees * Math.PI / 180.0;
 		var cosA = Math.Cos(angleRad);
 		var sinA = Math.Sin(angleRad);
 
-		var image = new Image<L8>(width, height);
+		var image = new Image<L16>(width, height);
 		image.ProcessPixelRows(accessor =>
 		{
 			for (var r = 0; r < accessor.Height; r++)
@@ -29,7 +29,7 @@ public class KeypointOrientationTests
 				{
 					var proj = (c - centerCol) * cosA + (r - centerRow) * sinA;
 					var val = Math.Clamp(128.0 + 2.0 * proj, 0.0, 255.0);
-					span[c] = new L8((byte)Math.Round(val));
+					span[c] = new L16((byte)Math.Round(val));
 				}
 			}
 		});
@@ -42,7 +42,7 @@ public class KeypointOrientationTests
 	{
 		// Brightness increases strictly from left to right (dx > 0, dy = 0)
 		using var image = CreateRampImage(40, 40, 0, 20, 20);
-		var coordinate = new Coordinate(2, 20, 20);
+		var coordinate = new LocalizedImageCoordinate(2, 20, 20);
 
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
@@ -57,7 +57,7 @@ public class KeypointOrientationTests
 	{
 		// Brightness increases strictly from right to left (dx < 0, dy = 0)
 		using var image = CreateRampImage(40, 40, 180, 20, 20);
-		var coordinate = new Coordinate(2, 20, 20);
+		var coordinate = new LocalizedImageCoordinate(2, 20, 20);
 
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
@@ -73,7 +73,7 @@ public class KeypointOrientationTests
 		// Brightness increases strictly downwards (dx = 0, dy > 0 in screen space)
 		// 360 - 90 = 270 degrees in counter-clockwise Cartesian convention
 		using var image = CreateRampImage(40, 40, 90, 20, 20);
-		var coordinate = new Coordinate(2, 20, 20);
+		var coordinate = new LocalizedImageCoordinate(2, 20, 20);
 
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
@@ -89,7 +89,7 @@ public class KeypointOrientationTests
 		// Brightness increases strictly upwards (dx = 0, dy < 0 in screen space)
 		// 360 - 270 = 90 degrees
 		using var image = CreateRampImage(40, 40, 270, 20, 20);
-		var coordinate = new Coordinate(2, 20, 20);
+		var coordinate = new LocalizedImageCoordinate(2, 20, 20);
 
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
@@ -107,7 +107,7 @@ public class KeypointOrientationTests
 	public void AssignOrientation_ArbitraryGradientAngles_InterpolatesAccurately(double screenAngleDegrees)
 	{
 		using var image = CreateRampImage(50, 50, screenAngleDegrees, 25, 25);
-		var coordinate = new Coordinate(2, 20, 20);
+		var coordinate = new LocalizedImageCoordinate(2, 20, 20);
 
 		var expectedCartesian = (360.0 - screenAngleDegrees) % 360.0;
 		var keypoints = Sift.AssignOrientation(coordinate, image);
@@ -122,17 +122,17 @@ public class KeypointOrientationTests
 	[Fact]
 	public void AssignOrientation_UniformImage_AssignsFallbackOrientationZero()
 	{
-		using var image = new Image<L8>(30, 30);
+		using var image = new Image<L16>(30, 30);
 		image.ProcessPixelRows(accessor =>
 		{
 			for (var r = 0; r < accessor.Height; r++)
 			{
 				var span = accessor.GetRowSpan(r);
-				for (var c = 0; c < span.Length; c++) span[c] = new L8(128);
+				for (var c = 0; c < span.Length; c++) span[c] = new L16(128);
 			}
 		});
 
-		var coordinate = new Coordinate(2, 15, 15);
+		var coordinate = new LocalizedImageCoordinate(2, 15, 15);
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
 		Assert.Single(keypoints);
@@ -147,7 +147,7 @@ public class KeypointOrientationTests
 	{
 		// Create an image with two distinct directional halves:
 		// Left side has strong horizontal gradient (0°), right side has strong vertical gradient (90°)
-		using var image = new Image<L8>(50, 50);
+		using var image = new Image<L16>(50, 50);
 		image.ProcessPixelRows(accessor =>
 		{
 			for (var r = 0; r < accessor.Height; r++)
@@ -158,18 +158,18 @@ public class KeypointOrientationTests
 					{
 						// Horizontal ramp
 						var val = Math.Clamp(128.0 + 3.0 * (c - 25), 0.0, 255.0);
-						span[c] = new L8((byte)val);
+						span[c] = new L16((byte)val);
 					}
 					else
 					{
 						// Vertical ramp
 						var val = Math.Clamp(128.0 + 3.0 * (r - 25), 0.0, 255.0);
-						span[c] = new L8((byte)val);
+						span[c] = new L16((byte)val);
 					}
 			}
 		});
 
-		var coordinate = new Coordinate(2, 25, 25);
+		var coordinate = new LocalizedImageCoordinate(2, 25, 25);
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
 		// A bimodal distribution with two distinct prominent peaks creates multiple keypoints at the same coordinate
@@ -194,7 +194,7 @@ public class KeypointOrientationTests
 	{
 		// Keypoint near the top-left boundary where window clips against image boundaries
 		using var image = CreateRampImage(30, 30, 0, 3, 3);
-		var coordinate = new Coordinate(2, 3, 3);
+		var coordinate = new LocalizedImageCoordinate(2, 3, 3);
 
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
@@ -213,7 +213,7 @@ public class KeypointOrientationTests
 		// Uniform background with two gradient patches of equal magnitude:
 		// Patch A (near center, dr = 1): horizontal gradient (direction 0°)
 		// Patch B (far from center, dr = 8): vertical gradient (direction 90° -> 270°)
-		using var image = new Image<L8>(50, 50);
+		using var image = new Image<L16>(50, 50);
 		var centerRow = 25;
 		var centerCol = 25;
 
@@ -223,7 +223,7 @@ public class KeypointOrientationTests
 			{
 				var span = accessor.GetRowSpan(r);
 				for (var c = 0; c < span.Length; c++)
-					span[c] = new L8(128);
+					span[c] = new L16(128);
 			}
 
 			// Patch A at dr in [-1, 1], dc in [-2, 2]: horizontal gradient
@@ -231,7 +231,7 @@ public class KeypointOrientationTests
 			{
 				var span = accessor.GetRowSpan(r);
 				for (var c = centerCol - 2; c <= centerCol + 2; c++)
-					span[c] = new L8((byte)(128 + 20 * (c - centerCol)));
+					span[c] = new L16((byte)(128 + 20 * (c - centerCol)));
 			}
 
 			// Patch B at dr in [7, 8], dc in [-2, 2]: vertical gradient of same magnitude
@@ -239,11 +239,11 @@ public class KeypointOrientationTests
 			{
 				var span = accessor.GetRowSpan(r);
 				for (var c = centerCol - 2; c <= centerCol + 2; c++)
-					span[c] = new L8((byte)(128 + 20 * (r - (centerRow + 7))));
+					span[c] = new L16((byte)(128 + 20 * (r - (centerRow + 7))));
 			}
 		});
 
-		var coordinate = new Coordinate(2, centerRow, centerCol);
+		var coordinate = new LocalizedImageCoordinate(2, centerRow, centerCol);
 		var keypoints = Sift.AssignOrientation(coordinate, image);
 
 		Assert.NotEmpty(keypoints);
