@@ -11,6 +11,44 @@ public static class Sift
 	private const int DefaultIntervalSize = 3;
 
 	/// <summary>
+	///     Run the SIFT algorithm and generate features
+	/// </summary>
+	/// <param name="image"></param>
+	/// <returns></returns>
+	public static List<double[]> CreateFeatures(Image<L8> image)
+	{
+		// Produce base image by doubling the size of the input image
+		// this creates keypoints which would've otherwise been lost
+		// starting with the original image then immediately applying a blur
+		var sigmaDiff = (float)Math.Sqrt(Math.Pow(1.6, 2) - 1);
+
+		image.Mutate(ctx => ctx
+			.Resize(ctx.GetCurrentSize().Width * 2, ctx.GetCurrentSize().Height * 2, KnownResamplers.Triangle)
+			.GaussianBlur(sigmaDiff));
+
+		var octaves = (int)Math.Round(Math.Log(Math.Min(image.Width, image.Height)) / Math.Log(2) - 1);
+		List<double[]> features = [];
+
+		for (var i = 0; i < octaves; i++)
+		{
+			var scaleSpace = CreateScaleSpace(image);
+
+			var diffOfGaussians = CreateDoGOctave(scaleSpace);
+
+			var potentialKeypoints = DetectLocalExtrema(diffOfGaussians);
+
+			var keypoints = LocalizeAndOrientKeypoints(potentialKeypoints, diffOfGaussians, scaleSpace);
+
+			features.AddRange(CreateDescriptors(keypoints, scaleSpace));
+
+			image = scaleSpace[^3];
+		}
+
+		return features;
+	}
+
+
+	/// <summary>
 	///     From an initial image, create a scale space over one octave (doubling of 𝛔).
 	///     Each image after is blurred by a factor of K=2<sup>1/S</sup>
 	/// </summary>
@@ -170,9 +208,9 @@ public static class Sift
 			}
 
 			coordinateWithOffset = new Coordinate(
-				coordinateWithOffset.Layer + (int)Math.Round(offset[2]),
-				coordinateWithOffset.Row + (int)Math.Round(offset[0]),
-				coordinateWithOffset.Column + (int)Math.Round(offset[1])
+				coordinateWithOffset.Layer + (int)Math.Round(offset[0]),
+				coordinateWithOffset.Row + (int)Math.Round(offset[1]),
+				coordinateWithOffset.Column + (int)Math.Round(offset[2])
 			);
 		}
 

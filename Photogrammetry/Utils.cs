@@ -93,7 +93,7 @@ public static class Utils
 			gradient[0] * (hessian[1, 0] * hessian[2, 1] - hessian[1, 1] * hessian[2, 0]);
 
 		// SIFT Taylor series extremum is x̂ = -H⁻¹g
-		return [-yDet / hessianDet, -xDet / hessianDet, -sDet / hessianDet];
+		return [-sDet / hessianDet, -yDet / hessianDet, -xDet / hessianDet];
 	}
 
 	public static bool IsWithinBounds(List<float[,]> dogOctave, Coordinate coordinate)

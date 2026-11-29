@@ -191,10 +191,10 @@ public class UtilsTests
 
 		Assert.NotNull(offset);
 		// row offset corresponds to y: -7.0 / 10.0 = -0.7
-		Assert.Equal(-0.7, offset[0], 5);
+		Assert.Equal(-0.7, offset[1], 5);
 		// col offset corresponds to x: -0.4 / 2.0 = -0.2
-		Assert.Equal(-0.2, offset[1], 5);
+		Assert.Equal(-0.2, offset[2], 5);
 		// scale offset corresponds to s: -0.5 / 5.0 = -0.1
-		Assert.Equal(-0.1, offset[2], 5);
+		Assert.Equal(-0.1, offset[0], 5);
 	}
 }
