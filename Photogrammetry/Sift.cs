@@ -7,6 +7,9 @@ namespace Photogrammetry;
 
 public static class Sift
 {
+	private const double DefaultSigma = 1.6;
+	private const int DefaultIntervalSize = 3;
+
 	/// <summary>
 	///     From an initial image, create a scale space over one octave (doubling of 𝛔).
 	///     Each image after is blurred by a factor of K=2<sup>1/S</sup>
@@ -15,7 +18,8 @@ public static class Sift
 	/// <param name="s">Number of intervals in the octave, defaults to 3</param>
 	/// <param name="sigma">Strength of initial blur applied, defaults to 1.6</param>
 	/// <returns><paramref name="s" />+3 blurred images in the scale space of the image. </returns>
-	public static List<Image<L8>> CreateScaleSpace(Image<L8> initialImage, int s = 3, double sigma = 1.6)
+	public static List<Image<L8>> CreateScaleSpace(Image<L8> initialImage, int s = DefaultIntervalSize,
+		double sigma = DefaultSigma)
 	{
 		List<Image<L8>> scaleSpace = [initialImage];
 		var k = Math.Pow(2, 1.0 / s);
@@ -125,6 +129,7 @@ public static class Sift
 
 		foreach (var localizedCoordinate in extremaCoordinates
 			         .Select(coordinate => LocalizeExtremum(dogOctave, coordinate)).OfType<Coordinate>().ToList())
+			// Since layer is indexed by the k power and coordinate works with indexes, 𝛔 matches for both   
 			keypoints.AddRange(AssignOrientation(localizedCoordinate, gaussians[localizedCoordinate.Layer]));
 
 		return keypoints;
@@ -164,7 +169,6 @@ public static class Sift
 				break;
 			}
 
-		
 			coordinateWithOffset = new Coordinate(
 				coordinateWithOffset.Layer + (int)Math.Round(offset[2]),
 				coordinateWithOffset.Row + (int)Math.Round(offset[0]),
@@ -201,11 +205,21 @@ public static class Sift
 	/// </summary>
 	/// <param name="coordinate">Location of the potential keypoint stored as (row, col, layer)</param>
 	/// <param name="gaussianImage">The gaussian blurred image with the same scale as the keypoint</param>
+	/// <param name="s">Number of intervals </param>
+	/// <param name="sigma"></param>
 	/// <returns>Keypoints with orientation</returns>
-	public static List<Keypoint> AssignOrientation(Coordinate coordinate, Image<L8> gaussianImage)
+	public static List<Keypoint> AssignOrientation(
+		Coordinate coordinate,
+		Image<L8> gaussianImage,
+		int s = DefaultIntervalSize,
+		double sigma = DefaultSigma
+	)
 	{
-		var scale = 1.5 * coordinate.Layer;
+		// since layer is just the power that k is raised to, need to calculate scale
+		var k = Math.Pow(2, 1.0 / s);
+		var scale = 1.5 * Math.Pow(k, coordinate.Layer) * sigma;
 		var radius = (int)Math.Round(3 * scale); // 3 𝛔 away, anything further is close to 0
+
 		const int bins = 36;
 		var histogram = new double[bins];
 		List<Keypoint> keypoints = [];
@@ -251,13 +265,18 @@ public static class Sift
 			var l = i == 0 ? bins - 1 : i - 1;
 			var r = (i + 1) % bins;
 
-			if (!(histogram[i] > histogram[l]) || !(histogram[i] > histogram[r]) ||
-			    !(histogram[i] >= 0.8 * orientationMax)) continue;
+			if (
+				!(histogram[i] > histogram[l]) ||
+				!(histogram[i] > histogram[r]) ||
+				!(histogram[i] >= 0.8 * orientationMax)
+			)
+				continue;
 
 			var peakBinIndex = 0.5 * (histogram[l] - histogram[r]) /
 			                   (histogram[l] - 2.0 * histogram[i] + histogram[r]);
 			peakBinIndex = i + peakBinIndex;
-			peakBinIndex = peakBinIndex < 0 ? bins + peakBinIndex :
+			peakBinIndex =
+				peakBinIndex < 0 ? bins + peakBinIndex :
 				peakBinIndex >= bins ? peakBinIndex - bins : peakBinIndex;
 
 			var orientation = 360.0 - peakBinIndex * 360.0 / bins;
@@ -266,5 +285,127 @@ public static class Sift
 		}
 
 		return keypoints;
+	}
+
+	public static List<double[]> CreateDescriptors(
+		List<Keypoint> keypoints,
+		List<Image<L8>> gaussians,
+		int s = DefaultIntervalSize,
+		double sigma = DefaultSigma
+	)
+	{
+		var descriptors = new List<double[]>(keypoints.Count);
+		descriptors.AddRange(keypoints.Select(keypoint =>
+			CreateDescriptor(keypoint, gaussians[keypoint.Layer], s, sigma)));
+		return descriptors;
+	}
+
+	private static double[] CreateDescriptor(
+		Keypoint keypoint,
+		Image<L8> gaussianImage,
+		int s = DefaultIntervalSize,
+		double sigma = DefaultSigma
+	)
+	{
+		const int descriptorWidth = 4;
+		const int bins = 8;
+		const double maxBinRatio = 0.2;
+
+		// 𝛔 = one half the width of the descriptor window (in subregion units)
+		const double gaussianStrength = 0.5 * descriptorWidth;
+
+		var histWidth = 3.0 * sigma * Math.Pow(2, (double)keypoint.Layer / s);
+		var radius = (int)Math.Round(histWidth * Math.Sqrt(2) * (descriptorWidth + 1) / 2.0 + 0.5);
+
+		var histogram = new double[descriptorWidth, descriptorWidth, bins];
+		var angleRad = keypoint.Orientation * (Math.PI / 180.0);
+		var (sin, cos) = Math.SinCos(angleRad);
+
+		for (var dr = -radius; dr <= radius; dr++)
+		{
+			var row = keypoint.Row + dr;
+			if (row < 1 || row >= gaussianImage.Height - 1) continue;
+
+			for (var dc = -radius; dc <= radius; dc++)
+			{
+				var col = keypoint.Column + dc;
+				if (col < 1 || col >= gaussianImage.Width - 1) continue;
+
+				// Rotate (dc, dr) into keypoint-aligned frame (Keypoint.Orientation is Cartesian CCW)
+				var cRot = (dc * cos - dr * sin) / histWidth;
+				var rRot = (dc * sin + dr * cos) / histWidth;
+
+				var cBin = cRot + descriptorWidth / 2.0 - 0.5;
+				var rBin = rRot + descriptorWidth / 2.0 - 0.5;
+
+				if (rBin <= -1.0 || rBin >= descriptorWidth || cBin <= -1.0 || cBin >= descriptorWidth) continue;
+
+				var weight = Math.Exp(-(cRot * cRot + rRot * rRot) / (2.0 * gaussianStrength * gaussianStrength));
+
+				var dx = gaussianImage[col + 1, row].PackedValue - gaussianImage[col - 1, row].PackedValue;
+				var dy = gaussianImage[col, row + 1].PackedValue - gaussianImage[col, row - 1].PackedValue;
+				var weightedMagnitude = Math.Sqrt(dx * dx + dy * dy) * weight;
+
+				var relOrientation = Math.Atan2(-dy, dx) * (180.0 / Math.PI) - keypoint.Orientation;
+				relOrientation = (relOrientation % 360.0 + 360.0) % 360.0;
+				var oBin = relOrientation * bins / 360.0;
+
+				var r0 = (int)Math.Floor(rBin);
+				var c0 = (int)Math.Floor(cBin);
+				var o0 = (int)Math.Floor(oBin);
+
+				var drFrac = rBin - r0;
+				var dcFrac = cBin - c0;
+				var doFrac = oBin - o0;
+
+				for (var ri = 0; ri <= 1; ri++)
+				{
+					var rIdx = r0 + ri;
+					if (rIdx is < 0 or >= descriptorWidth) continue;
+					var wr = ri == 0 ? 1.0 - drFrac : drFrac;
+
+					for (var ci = 0; ci <= 1; ci++)
+					{
+						var cIdx = c0 + ci;
+						if (cIdx is < 0 or >= descriptorWidth) continue;
+						var wc = ci == 0 ? 1.0 - dcFrac : dcFrac;
+
+						for (var oi = 0; oi <= 1; oi++)
+						{
+							var oIdx = ((o0 + oi) % bins + bins) % bins;
+							var wo = oi == 0 ? 1.0 - doFrac : doFrac;
+
+							histogram[rIdx, cIdx, oIdx] += weightedMagnitude * wr * wc * wo;
+						}
+					}
+				}
+			}
+		}
+
+		var descriptor = new double[descriptorWidth * descriptorWidth * bins];
+		var idx = 0;
+		for (var r = 0; r < descriptorWidth; r++)
+		for (var c = 0; c < descriptorWidth; c++)
+		for (var o = 0; o < bins; o++)
+			descriptor[idx++] = histogram[r, c, o];
+
+		NormalizeDescriptor(descriptor);
+		for (var i = 0; i < descriptor.Length; i++)
+			if (descriptor[i] > maxBinRatio)
+				descriptor[i] = maxBinRatio;
+		NormalizeDescriptor(descriptor);
+
+		return descriptor;
+	}
+
+	private static void NormalizeDescriptor(double[] descriptor)
+	{
+		var sumSq = descriptor.Sum(t => t * t);
+
+		if (sumSq <= 1e-12) return;
+
+		var invNorm = 1.0 / Math.Sqrt(sumSq);
+		for (var i = 0; i < descriptor.Length; i++)
+			descriptor[i] *= invNorm;
 	}
 }

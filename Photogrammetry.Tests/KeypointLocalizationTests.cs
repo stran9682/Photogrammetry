@@ -7,8 +7,8 @@ public class KeypointLocalizationTests
 	[Fact]
 	public void LocalizeAndOrientKeypoints_LowContrastExtremum_IsRejected()
 	{
-		var dogOctave = TestHelpers.CreateDogOctave(5, 10, 10, 0f);
-		var gaussians = TestHelpers.CreateGaussians(6, 10, 10);
+		var dogOctave = TestHelpers.CreateDogOctave();
+		var gaussians = TestHelpers.CreateGaussians();
 
 		// A very weak peak: center is 1.0f (contrast ~ 1/255 = 0.0039, well below 0.03 threshold)
 		dogOctave[2][5, 5] = 1.0f;
@@ -45,9 +45,9 @@ public class KeypointLocalizationTests
 		Assert.NotEmpty(keypoints);
 		Assert.All(keypoints, kp =>
 		{
-			Assert.Equal(5, kp.X);
-			Assert.Equal(5, kp.Y);
-			Assert.Equal(2, kp.S);
+			Assert.Equal(5, kp.Column);
+			Assert.Equal(5, kp.Row);
+			Assert.Equal(2, kp.Layer);
 		});
 	}
 
@@ -152,9 +152,9 @@ public class KeypointLocalizationTests
 		// LocalizeExtremum should iterate Newton steps and shift coordinate to the true peak at (col 6, row 6, layer 2)
 		Assert.All(keypoints, kp =>
 		{
-			Assert.Equal(6, kp.X);
-			Assert.Equal(6, kp.Y);
-			Assert.Equal(2, kp.S);
+			Assert.Equal(6, kp.Column);
+			Assert.Equal(6, kp.Row);
+			Assert.Equal(2, kp.Layer);
 		});
 	}
 }

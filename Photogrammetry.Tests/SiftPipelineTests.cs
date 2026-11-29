@@ -1,4 +1,3 @@
-using PhotogrammetryLibrary;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
@@ -58,9 +57,9 @@ public class SiftPipelineTests
 		// Verified that the localization executes cleanly and returns valid coordinates
 		foreach (var kp in keypoints)
 		{
-			Assert.True(kp.X >= 0 && kp.X < image.Width);
-			Assert.True(kp.Y >= 0 && kp.Y < image.Height);
-			Assert.True(kp.S >= 0 && kp.S < dogOctave.Count);
+			Assert.True(kp.Column >= 0 && kp.Column < image.Width);
+			Assert.True(kp.Row >= 0 && kp.Row < image.Height);
+			Assert.True(kp.Layer >= 0 && kp.Layer < dogOctave.Count);
 		}
 	}
 
@@ -91,9 +90,9 @@ public class SiftPipelineTests
 
 		foreach (var kp in keypoints)
 		{
-			Assert.True(kp.X >= 0 && kp.X < image.Width);
-			Assert.True(kp.Y >= 0 && kp.Y < image.Height);
-			Assert.True(kp.S >= 0 && kp.S < dogOctave.Count);
+			Assert.True(kp.Column >= 0 && kp.Column < image.Width);
+			Assert.True(kp.Row >= 0 && kp.Row < image.Height);
+			Assert.True(kp.Layer >= 0 && kp.Layer < dogOctave.Count);
 		}
 	}
 }

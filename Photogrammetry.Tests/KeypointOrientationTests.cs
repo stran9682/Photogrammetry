@@ -137,9 +137,9 @@ public class KeypointOrientationTests
 
 		Assert.Single(keypoints);
 		Assert.Equal(0.0, keypoints[0].Orientation);
-		Assert.Equal(15, keypoints[0].X);
-		Assert.Equal(15, keypoints[0].Y);
-		Assert.Equal(2, keypoints[0].S);
+		Assert.Equal(15, keypoints[0].Column);
+		Assert.Equal(15, keypoints[0].Row);
+		Assert.Equal(2, keypoints[0].Layer);
 	}
 
 	[Fact]
@@ -179,9 +179,9 @@ public class KeypointOrientationTests
 		// All keypoints must share the same (X, Y, S) location
 		Assert.All(keypoints, kp =>
 		{
-			Assert.Equal(25, kp.X);
-			Assert.Equal(25, kp.Y);
-			Assert.Equal(2, kp.S);
+			Assert.Equal(25, kp.Column);
+			Assert.Equal(25, kp.Row);
+			Assert.Equal(2, kp.Layer);
 		});
 
 		// One peak corresponds to ~0°/360° and another corresponds to ~270°
@@ -202,8 +202,8 @@ public class KeypointOrientationTests
 		Assert.All(keypoints, kp =>
 		{
 			Assert.True(kp.Orientation >= 0.0 && kp.Orientation <= 360.0);
-			Assert.Equal(3, kp.X);
-			Assert.Equal(3, kp.Y);
+			Assert.Equal(3, kp.Column);
+			Assert.Equal(3, kp.Row);
 		});
 	}
 
