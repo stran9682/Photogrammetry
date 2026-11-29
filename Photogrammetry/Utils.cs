@@ -1,4 +1,6 @@
 using PhotogrammetryLibrary;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace Photogrammetry;
 
@@ -16,7 +18,6 @@ public static class Utils
 	/// <param name="dogOctave">An octave of Difference of Gaussian Images (DoG)</param>
 	/// <param name="coordinate">Location of the potential keypoint stored as (row, col, layer)</param>
 	/// <returns>The gradient as [dx, dy, ds]</returns>
-	/// <remarks>The order of the gradient is different from the coordinate.</remarks>
 	public static double[] ApproximateGradient(List<float[,]> dogOctave, Coordinate coordinate)
 	{
 		var row = coordinate.Row;
@@ -67,7 +68,7 @@ public static class Utils
 	/// </summary>
 	/// <param name="hessian">The approximated hessian at the point</param>
 	/// <param name="gradient">The approximated gradient at the point</param>
-	/// <returns> Returns [rowOffset, colOffset, scaleOffset] </returns>
+	/// <returns> Returns [colOffset, rowOffset, scaleOffset] </returns>
 	public static double[]? CalculateOffset(double[,] hessian, double[] gradient)
 	{
 		var hessianDet =
@@ -93,7 +94,7 @@ public static class Utils
 			gradient[0] * (hessian[1, 0] * hessian[2, 1] - hessian[1, 1] * hessian[2, 0]);
 
 		// SIFT Taylor series extremum is x̂ = -H⁻¹g
-		return [-sDet / hessianDet, -yDet / hessianDet, -xDet / hessianDet];
+		return [-xDet / hessianDet, -yDet / hessianDet, -sDet / hessianDet];
 	}
 
 	public static bool IsWithinBounds(List<float[,]> dogOctave, Coordinate coordinate)
@@ -109,5 +110,30 @@ public static class Utils
 
 		var colLen = dogOctave[layer].GetLength(1);
 		return col >= 1 && col < colLen - 1;
+	}
+
+	/// <summary>
+	///		Downsamples an image by two, copying every other pixel of the original.
+	/// </summary>
+	/// <param name="source">Image to downsample</param>
+	/// <returns>Downsampled image</returns>
+	public static Image<L8> DownsampleByTwo(Image<L8> source)
+	{
+		var width = source.Width / 2;
+		var height = source.Height / 2;
+		var downsampled = new Image<L8>(width, height);
+
+		downsampled.ProcessPixelRows(source, (dstAccessor, srcAccessor) =>
+		{
+			for (var row = 0; row < height; row++)
+			{
+				var srcRow = srcAccessor.GetRowSpan(row * 2);
+				var dstRow = dstAccessor.GetRowSpan(row);
+				for (var col = 0; col < width; col++)
+					dstRow[col] = srcRow[col * 2];
+			}
+		});
+
+		return downsampled;
 	}
 }

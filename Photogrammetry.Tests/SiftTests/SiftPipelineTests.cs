@@ -95,4 +95,50 @@ public class SiftPipelineTests
 			Assert.True(kp.Layer >= 0 && kp.Layer < dogOctave.Count);
 		}
 	}
+
+	[Fact]
+	public void CreateFeatures_DoesNotMutateInputAndReturnsOriginalImageCoordinates()
+	{
+		const int width = 64;
+		const int height = 48;
+		using var image = new Image<L8>(width, height);
+		image.ProcessPixelRows(accessor =>
+		{
+			for (var r = 0; r < accessor.Height; r++)
+			{
+				var row = accessor.GetRowSpan(r);
+				for (var c = 0; c < row.Length; c++)
+					row[c] = new L8((byte)((r / 8 + c / 8) % 2 == 0 ? 255 : 0));
+			}
+		});
+
+		var topLeftBefore = image[0, 0].PackedValue;
+		var features = Sift.CreateFeatures(image);
+
+		Assert.Equal(width, image.Width);
+		Assert.Equal(height, image.Height);
+		Assert.Equal(topLeftBefore, image[0, 0].PackedValue);
+		Assert.NotEmpty(features);
+
+		foreach (var feature in features)
+		{
+			Assert.InRange(feature.X, 0.0, width - 1e-6);
+			Assert.InRange(feature.Y, 0.0, height - 1e-6);
+			Assert.True(feature.S > 0.0);
+			Assert.Equal(128, feature.Descriptor.Length);
+			var norm = Math.Sqrt(feature.Descriptor.Sum(v => v * v));
+			Assert.True(norm is > 0.999 and < 1.001 || norm == 0.0);
+		}
+	}
+
+	[Theory]
+	[InlineData(17, 13)]
+	[InlineData(3, 3)]
+	public void CreateFeatures_SmallOrOddSizedImages_DoesNotThrow(int width, int height)
+	{
+		using var image = new Image<L8>(width, height);
+		var features = Sift.CreateFeatures(image);
+
+		Assert.Empty(features);
+	}
 }

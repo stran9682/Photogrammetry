@@ -2,7 +2,7 @@ using PhotogrammetryLibrary;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
-namespace Photogrammetry.Tests;
+namespace Photogrammetry.Tests.SiftTests;
 
 public class DescriptorTests
 {
@@ -67,27 +67,27 @@ public class DescriptorTests
 		var gaussians = new List<Image<L8>> { img, img, img };
 		var keypoints = new List<Keypoint> { new(32, 32, 1, 25.0) };
 
-		var descriptors = Sift.CreateDescriptors(keypoints, gaussians);
+		var descriptors = Sift.CreateDescriptors(keypoints, gaussians, 0);
 
-		var desc = Assert.Single(descriptors);
+		var desc = Assert.Single(descriptors).Descriptor;
 		Assert.Equal(128, desc.Length);
 
 		var norm = Math.Sqrt(desc.Sum(v => v * v));
 		Assert.InRange(norm, 0.999999, 1.000001);
-		Assert.All(desc, v => Assert.True(v >= 0.0 && v <= 0.25));
+		Assert.All(desc, v => Assert.True(v is >= 0.0 and <= 0.25));
 	}
 
 	[Fact]
 	public void CreateDescriptors_UniformImage_ReturnsZeroDescriptorWithoutNaN()
 	{
-		var gaussians = TestHelpers.CreateGaussians(3, 40, 40, 128);
+		var gaussians = TestHelpers.CreateGaussians(3, 40, 40);
 		try
 		{
 			var keypoints = new List<Keypoint> { new(20, 20, 1, 0.0) };
 
-			var descriptors = Sift.CreateDescriptors(keypoints, gaussians);
+			var descriptors = Sift.CreateDescriptors(keypoints, gaussians, 0);
 
-			var desc = Assert.Single(descriptors);
+			var desc = Assert.Single(descriptors).Descriptor;
 			Assert.Equal(128, desc.Length);
 			Assert.All(desc, v => Assert.Equal(0.0, v));
 		}
@@ -106,26 +106,27 @@ public class DescriptorTests
 		var kpOriginal = Sift.AssignOrientation(new Coordinate(1, 32, 32), img)[0];
 		var kpRotated = Sift.AssignOrientation(new Coordinate(1, 32, 32), rotatedImg)[0];
 
-		var descOriginal = Sift.CreateDescriptors([kpOriginal], [img, img])[0];
-		var descRotated = Sift.CreateDescriptors([kpRotated], [rotatedImg, rotatedImg])[0];
+		var descOriginal = Sift.CreateDescriptors([kpOriginal], [img, img], 0)[0];
+		var descRotated = Sift.CreateDescriptors([kpRotated], [rotatedImg, rotatedImg], 0)[0];
 
-		var similarity = CosineSimilarity(descOriginal, descRotated);
-		Assert.True(similarity > 0.99, $"Expected near-identical descriptors after 90° rotation, got cosine similarity {similarity}");
+		var similarity = CosineSimilarity(descOriginal.Descriptor, descRotated.Descriptor);
+		Assert.True(similarity > 0.99,
+			$"Expected near-identical descriptors after 90° rotation, got cosine similarity {similarity}");
 	}
 
 	[Fact]
 	public void CreateDescriptors_ContrastScaled_ProducesInvariantDescriptor()
 	{
-		using var img1 = CreateGaussianBlobPatch(65, 4.0, 5.0, 2.0, contrast: 1.0);
-		using var img2 = CreateGaussianBlobPatch(65, 4.0, 5.0, 2.0, contrast: 0.5);
+		using var img1 = CreateGaussianBlobPatch(65, 4.0, 5.0, 2.0);
+		using var img2 = CreateGaussianBlobPatch(65, 4.0, 5.0, 2.0, 0.5);
 
 		var kp1 = Sift.AssignOrientation(new Coordinate(1, 32, 32), img1)[0];
 		var kp2 = Sift.AssignOrientation(new Coordinate(1, 32, 32), img2)[0];
 
-		var desc1 = Sift.CreateDescriptors([kp1], [img1, img1])[0];
-		var desc2 = Sift.CreateDescriptors([kp2], [img2, img2])[0];
+		var desc1 = Sift.CreateDescriptors([kp1], [img1, img1], 0)[0];
+		var desc2 = Sift.CreateDescriptors([kp2], [img2, img2], 0)[0];
 
-		var similarity = CosineSimilarity(desc1, desc2);
+		var similarity = CosineSimilarity(desc1.Descriptor, desc2.Descriptor);
 		Assert.True(similarity > 0.99, $"Expected contrast-invariant descriptors, got cosine similarity {similarity}");
 	}
 }

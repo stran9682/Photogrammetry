@@ -157,4 +157,69 @@ public class KeypointLocalizationTests
 			Assert.Equal(2, kp.Layer);
 		});
 	}
+
+	[Fact]
+	public void LocalizeAndOrientKeypoints_SubPixelPeak_PreservesFractionalCoordinatesAndScale()
+	{
+		var dogOctave = TestHelpers.CreateDogOctave(5, 15, 15);
+		var gaussians = TestHelpers.CreateGaussians(6, 15, 15);
+		try
+		{
+			const double peakCol = 6.25;
+			const double peakRow = 5.75;
+			const double peakLayer = 2.2;
+
+			for (var l = 0; l < 5; l++)
+			for (var r = 0; r < 15; r++)
+			for (var c = 0; c < 15; c++)
+			{
+				var dr = r - peakRow;
+				var dc = c - peakCol;
+				var dl = l - peakLayer;
+				dogOctave[l][r, c] = (float)(80.0 - 5.0 * (dr * dr + dc * dc + dl * dl));
+			}
+
+			var extrema = new List<Coordinate> { new(2, 6, 6) };
+			var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
+
+			Assert.NotEmpty(keypoints);
+			Assert.All(keypoints, kp =>
+			{
+				Assert.InRange(kp.Column, peakCol - 1e-4, peakCol + 1e-4);
+				Assert.InRange(kp.Row, peakRow - 1e-4, peakRow + 1e-4);
+				Assert.InRange(kp.Layer, peakLayer - 1e-4, peakLayer + 1e-4);
+			});
+		}
+		finally
+		{
+			foreach (var g in gaussians) g.Dispose();
+		}
+	}
+
+	[Fact]
+	public void LocalizeAndOrientKeypoints_ZeroSpatialHessian_IsRejected()
+	{
+		var dogOctave = TestHelpers.CreateDogOctave(5, 15, 15);
+		var gaussians = TestHelpers.CreateGaussians(6, 15, 15);
+		try
+		{
+			// Pure scale extremum with zero spatial curvature (dxx = dyy = dxy = 0, dss != 0 -> detH == 0)
+			for (var l = 0; l < 5; l++)
+			for (var r = 0; r < 15; r++)
+			for (var c = 0; c < 15; c++)
+			{
+				var dl = l - 2;
+				dogOctave[l][r, c] = 50f - 10f * dl * dl;
+			}
+
+			var extrema = new List<Coordinate> { new(2, 7, 7) };
+			var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
+
+			Assert.Empty(keypoints);
+		}
+		finally
+		{
+			foreach (var g in gaussians) g.Dispose();
+		}
+	}
 }

@@ -49,7 +49,7 @@ public class UtilsTests
 		for (var r = 0; r < 10; r++)
 		for (var c = 0; c < 10; c++)
 			dogOctave[l][r, c] = 2f * c + 4f * r + 8f * l;
-		
+
 		var coordinate = new Coordinate(2, 4, 4);
 		var gradient = Utils.ApproximateGradient(dogOctave, coordinate);
 
@@ -87,7 +87,7 @@ public class UtilsTests
 		for (var r = 0; r < 10; r++)
 		for (var c = 0; c < 10; c++)
 			dogOctave[l][r, c] = (float)Math.Sin(l + 1) * 10f + r * c;
-		
+
 		var coordinate = new Coordinate(2, 4, 4);
 		var hessian = Utils.ApproximateHessian(dogOctave, coordinate);
 
@@ -193,8 +193,8 @@ public class UtilsTests
 		// row offset corresponds to y: -7.0 / 10.0 = -0.7
 		Assert.Equal(-0.7, offset[1], 5);
 		// col offset corresponds to x: -0.4 / 2.0 = -0.2
-		Assert.Equal(-0.2, offset[2], 5);
+		Assert.Equal(-0.2, offset[0], 5);
 		// scale offset corresponds to s: -0.5 / 5.0 = -0.1
-		Assert.Equal(-0.1, offset[0], 5);
+		Assert.Equal(-0.1, offset[2], 5);
 	}
 }

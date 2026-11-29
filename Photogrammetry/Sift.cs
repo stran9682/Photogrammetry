@@ -14,20 +14,22 @@ public static class Sift
 	///     Run the SIFT algorithm and generate features
 	/// </summary>
 	/// <param name="image"></param>
-	/// <returns></returns>
-	public static List<double[]> CreateFeatures(Image<L8> image)
+	/// <returns>A list of descriptors and their coordinates</returns>
+	public static List<Feature> CreateFeatures(Image<L8> image)
 	{
 		// Produce base image by doubling the size of the input image
 		// this creates keypoints which would've otherwise been lost
-		// starting with the original image then immediately applying a blur
-		var sigmaDiff = (float)Math.Sqrt(Math.Pow(1.6, 2) - 1);
+		// starting with the original image then immediately applying a blur.
+		// Initial assumed blur of 0.5 doubles to 1 after upscale
+		var sigmaDiff = (float)Math.Sqrt(Math.Pow(DefaultSigma, 2) - 1); 
 
+		image = image.Clone();
 		image.Mutate(ctx => ctx
 			.Resize(ctx.GetCurrentSize().Width * 2, ctx.GetCurrentSize().Height * 2, KnownResamplers.Triangle)
 			.GaussianBlur(sigmaDiff));
 
-		var octaves = (int)Math.Round(Math.Log(Math.Min(image.Width, image.Height)) / Math.Log(2) - 1);
-		List<double[]> features = [];
+		var octaves = (int)(Math.Log(Math.Min(image.Width, image.Height)) / Math.Log(2) - 2);
+		List<Feature> features = [];
 
 		for (var i = 0; i < octaves; i++)
 		{
@@ -39,9 +41,15 @@ public static class Sift
 
 			var keypoints = LocalizeAndOrientKeypoints(potentialKeypoints, diffOfGaussians, scaleSpace);
 
-			features.AddRange(CreateDescriptors(keypoints, scaleSpace));
+			features.AddRange(CreateDescriptors(keypoints, scaleSpace, i));
 
-			image = scaleSpace[^3];
+			var nextBase = i + 1 < octaves ? Utils.DownsampleByTwo(scaleSpace[^3]) : null;
+
+			foreach (var layerImage in scaleSpace)
+				layerImage.Dispose();
+
+			if (nextBase != null)
+				image = nextBase;
 		}
 
 		return features;
@@ -208,9 +216,9 @@ public static class Sift
 			}
 
 			coordinateWithOffset = new Coordinate(
-				coordinateWithOffset.Layer + (int)Math.Round(offset[0]),
+				coordinateWithOffset.Layer + (int)Math.Round(offset[2]),
 				coordinateWithOffset.Row + (int)Math.Round(offset[1]),
-				coordinateWithOffset.Column + (int)Math.Round(offset[2])
+				coordinateWithOffset.Column + (int)Math.Round(offset[0])
 			);
 		}
 
@@ -222,8 +230,8 @@ public static class Sift
 
 		// remove low contrast points
 		var contrast = dogOctave[layer][row, col] * Utils.ImageScale + 0.5 * (
-			gradient[1] * offset[0] +
-			gradient[0] * offset[1] +
+			gradient[0] * offset[0] +
+			gradient[1] * offset[1] +
 			gradient[2] * offset[2]);
 
 		if (Math.Abs(contrast) < 0.03) return null;
@@ -231,7 +239,7 @@ public static class Sift
 		// Eliminating edge responses
 		var detH = hessian[0, 0] * hessian[1, 1] - Math.Pow(hessian[0, 1], 2);
 
-		if (detH < 0) return null;
+		if (detH <= 0) return null;
 
 		var traceH = hessian[0, 0] + hessian[1, 1];
 
@@ -291,6 +299,20 @@ public static class Sift
 			}
 		}
 
+		// Smooth orientation histogram (6 passes of circular 3-tap box filter per Lowe 2004)
+		var smoothed = new double[bins];
+		for (var pass = 0; pass < 6; pass++)
+		{
+			for (var i = 0; i < bins; i++)
+			{
+				var l = i == 0 ? bins - 1 : i - 1;
+				var r = (i + 1) % bins;
+				smoothed[i] = (histogram[l] + histogram[i] + histogram[r]) / 3.0;
+			}
+
+			Array.Copy(smoothed, histogram, bins);
+		}
+
 		var orientationMax = histogram.Max();
 		if (orientationMax <= 0)
 		{
@@ -325,22 +347,24 @@ public static class Sift
 		return keypoints;
 	}
 
-	public static List<double[]> CreateDescriptors(
+	public static List<Feature> CreateDescriptors(
 		List<Keypoint> keypoints,
 		List<Image<L8>> gaussians,
+		int octave,
 		int s = DefaultIntervalSize,
 		double sigma = DefaultSigma
 	)
 	{
-		var descriptors = new List<double[]>(keypoints.Count);
+		var descriptors = new List<Feature>(keypoints.Count);
 		descriptors.AddRange(keypoints.Select(keypoint =>
-			CreateDescriptor(keypoint, gaussians[keypoint.Layer], s, sigma)));
+			CreateDescriptor(keypoint, gaussians[keypoint.Layer], octave, s, sigma)));
 		return descriptors;
 	}
 
-	private static double[] CreateDescriptor(
+	private static Feature CreateDescriptor(
 		Keypoint keypoint,
 		Image<L8> gaussianImage,
+		int octave,
 		int s = DefaultIntervalSize,
 		double sigma = DefaultSigma
 	)
@@ -352,7 +376,8 @@ public static class Sift
 		// 𝛔 = one half the width of the descriptor window (in subregion units)
 		const double gaussianStrength = 0.5 * descriptorWidth;
 
-		var histWidth = 3.0 * sigma * Math.Pow(2, (double)keypoint.Layer / s);
+		var scale = Math.Pow(2, (double)keypoint.Layer / s) * sigma;
+		var histWidth = 3.0 * scale;
 		var radius = (int)Math.Round(histWidth * Math.Sqrt(2) * (descriptorWidth + 1) / 2.0 + 0.5);
 
 		var histogram = new double[descriptorWidth, descriptorWidth, bins];
@@ -433,7 +458,13 @@ public static class Sift
 				descriptor[i] = maxBinRatio;
 		NormalizeDescriptor(descriptor);
 
-		return descriptor;
+		var globalFactor = Math.Pow(2, octave - 1);
+		return new Feature(
+			keypoint.Column * globalFactor,
+			keypoint.Row * globalFactor,
+			scale * globalFactor,
+			descriptor
+		);
 	}
 
 	private static void NormalizeDescriptor(double[] descriptor)
