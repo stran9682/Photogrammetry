@@ -8,9 +8,9 @@ public static class Utils
 {
 	/// <summary>
 	///     The SIFT paper assumes pixel values in range [0,1].
-	///     To bring L8 images to scale matching the paper, multiply by 1/255.
+	///     To bring L16 images to scale matching the paper, multiply by 1/65535.
 	/// </summary>
-	public const double ImageScale = 1.0 / 255.0;
+	public const double ImageScale = 1.0 / ushort.MaxValue;
 
 	/// <summary>
 	///     Uses a second order taylor series to approximate the gradient at a point.

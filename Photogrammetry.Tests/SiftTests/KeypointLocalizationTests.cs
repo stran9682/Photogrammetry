@@ -10,8 +10,8 @@ public class KeypointLocalizationTests
 		var dogOctave = TestHelpers.CreateDogOctave();
 		var gaussians = TestHelpers.CreateGaussians();
 
-		// A very weak peak: center is 1.0f (contrast ~ 1/255 = 0.0039, well below 0.03 threshold)
-		dogOctave[2][5, 5] = 1.0f;
+		// A very weak peak: center is 257.0f (contrast ~ 257/65535 = 0.0039, well below 0.03 threshold)
+		dogOctave[2][5, 5] = 257.0f;
 		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
 		var keypoints = Sift.LocalizeAndOrientKeypoints(extrema, dogOctave, gaussians);
@@ -26,7 +26,7 @@ public class KeypointLocalizationTests
 		var gaussians = TestHelpers.CreateGaussians();
 
 		// Create a strong, symmetric paraboloid peak centered at [5, 5, 2]:
-		// Peak value 60f (contrast ~ 60/255 = 0.235 > 0.03)
+		// Peak value 60 * 257 = 15420f (contrast ~ 15420/65535 = 0.235 > 0.03)
 		for (var l = 0; l < 5; l++)
 		for (var r = 0; r < 10; r++)
 		for (var c = 0; c < 10; c++)
@@ -34,7 +34,7 @@ public class KeypointLocalizationTests
 			var dr = r - 5;
 			var dc = c - 5;
 			var dl = l - 2;
-			var val = 60f - 6f * (dr * dr + dc * dc + dl * dl);
+			var val = (60f - 6f * (dr * dr + dc * dc + dl * dl)) * 257f;
 			dogOctave[l][r, c] = Math.Max(0f, val);
 		}
 
@@ -61,7 +61,7 @@ public class KeypointLocalizationTests
 		for (var l = 0; l < 5; l++)
 		for (var r = 0; r < 10; r++)
 		for (var c = 0; c < 10; c++)
-			dogOctave[l][r, c] = 10f * r + 10f * c;
+			dogOctave[l][r, c] = (10f * r + 10f * c) * 257f;
 
 		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
 
@@ -78,7 +78,7 @@ public class KeypointLocalizationTests
 		var gaussians = TestHelpers.CreateGaussians();
 
 		// Saddle-like curvature around center: dxx > 0, dyy < 0 => detH < 0
-		// f(r, c, l) = 50 + 10*(c-5)^2 - 10*(r-5)^2 - 5*(l-2)^2
+		// f(r, c, l) = (50 + 10*(c-5)^2 - 10*(r-5)^2 - 5*(l-2)^2) * 257
 		for (var l = 0; l < 5; l++)
 		for (var r = 0; r < 10; r++)
 		for (var c = 0; c < 10; c++)
@@ -86,7 +86,7 @@ public class KeypointLocalizationTests
 			var dr = r - 5;
 			var dc = c - 5;
 			var dl = l - 2;
-			dogOctave[l][r, c] = 50f + 10f * (dc * dc) - 10f * (dr * dr) - 5f * (dl * dl);
+			dogOctave[l][r, c] = (50f + 10f * (dc * dc) - 10f * (dr * dr) - 5f * (dl * dl)) * 257f;
 		}
 
 		var extrema = new List<ImageCoordinate> { new(2, 5, 5) };
@@ -111,7 +111,7 @@ public class KeypointLocalizationTests
 			var dr = r - -2;
 			var dc = c - 5;
 			var dl = l - 2;
-			var val = 100f - 5f * (dr * dr + dc * dc + dl * dl);
+			var val = (100f - 5f * (dr * dr + dc * dc + dl * dl)) * 257f;
 			dogOctave[l][r, c] = Math.Max(0f, val);
 		}
 
@@ -139,7 +139,7 @@ public class KeypointLocalizationTests
 			var dr = r - 6;
 			var dc = c - 6;
 			var dl = l - 2;
-			var val = 80f - 5f * (dr * dr + dc * dc + dl * dl);
+			var val = (80f - 5f * (dr * dr + dc * dc + dl * dl)) * 257f;
 			dogOctave[l][r, c] = Math.Max(0f, val);
 		}
 
@@ -176,7 +176,7 @@ public class KeypointLocalizationTests
 				var dr = r - peakRow;
 				var dc = c - peakCol;
 				var dl = l - peakLayer;
-				dogOctave[l][r, c] = (float)(80.0 - 5.0 * (dr * dr + dc * dc + dl * dl));
+				dogOctave[l][r, c] = (float)((80.0 - 5.0 * (dr * dr + dc * dc + dl * dl)) * 257.0);
 			}
 
 			var extrema = new List<ImageCoordinate> { new(2, 6, 6) };
@@ -209,7 +209,7 @@ public class KeypointLocalizationTests
 			for (var c = 0; c < 15; c++)
 			{
 				var dl = l - 2;
-				dogOctave[l][r, c] = 50f - 10f * dl * dl;
+				dogOctave[l][r, c] = (50f - 10f * dl * dl) * 257f;
 			}
 
 			var extrema = new List<ImageCoordinate> { new(2, 7, 7) };

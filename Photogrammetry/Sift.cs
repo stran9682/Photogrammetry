@@ -251,9 +251,9 @@ public static class Sift
 		if (Math.Pow(traceH, 2) / detH > Math.Pow(r + 1, 2) / r) return null;
 
 		return new LocalizedImageCoordinate(
-			coordinateWithOffset.Column + offset[0],
+			coordinateWithOffset.Layer + offset[2],
 			coordinateWithOffset.Row + offset[1],
-			coordinateWithOffset.Layer + offset[2]
+			coordinateWithOffset.Column + offset[0]
 		);
 	}
 

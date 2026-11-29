@@ -32,9 +32,9 @@ public class SiftPipelineTests
 			{
 				var row = accessor.GetRowSpan(r);
 				for (var c = 0; c < row.Length; c++)
-					// Checkerboard / high-contrast spots
-					if ((r / 8 + c / 8) % 2 == 0)
-						row[c] = new L16(255);
+					// Checkerboard / high-contrast spots sized for octave-0 detection
+					if ((r / 3 + c / 3) % 2 == 0)
+						row[c] = new L16(ushort.MaxValue);
 					else
 						row[c] = new L16(0);
 			}
@@ -108,7 +108,7 @@ public class SiftPipelineTests
 			{
 				var row = accessor.GetRowSpan(r);
 				for (var c = 0; c < row.Length; c++)
-					row[c] = new L16((byte)((r / 8 + c / 8) % 2 == 0 ? 255 : 0));
+					row[c] = new L16((r / 8 + c / 8) % 2 == 0 ? ushort.MaxValue : (ushort)0);
 			}
 		});
 
